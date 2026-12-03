@@ -1,0 +1,12 @@
+{
+  "name": "sp-completed-task-report",
+  "version": "1.2.0",
+  "private": true,
+  "scripts": {
+    "build": "python3 build.py",
+    "test": "node --test *.test.mjs"
+  },
+  "dependencies": {
+    "pdfmake": "0.3.15"
+  }
+}

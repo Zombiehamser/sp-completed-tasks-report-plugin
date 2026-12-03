@@ -1,0 +1,20 @@
+{
+  "id": "completed-task-report",
+  "name": "Completed Tasks Report",
+  "version": "1.2.0",
+  "manifestVersion": 1,
+  "minSupVersion": "19.3.1",
+  "description": "Preview completed tasks by project and day, then save the report as HTML or PDF.",
+  "icon": "icon.svg",
+  "jsonSchemaCfg": "config-schema.json",
+  "permissions": [
+    "getTasks",
+    "getArchivedTasks",
+    "getAllProjects",
+    "getAllTags"
+  ],
+  "hooks": [],
+  "author": "Zombiehamser",
+  "homepage": "https://github.com/Zombiehamser/sp-completed-tasks-report-plugin",
+  "dataSharing": []
+}

@@ -1,0 +1,14 @@
+{
+  "type": "object",
+  "properties": {
+    "language": {
+      "type": "string",
+      "title": "Report language / Язык отчёта",
+      "default": "en",
+      "oneOf": [
+        { "const": "en", "title": "English" },
+        { "const": "ru", "title": "Русский" }
+      ]
+    }
+  }
+}

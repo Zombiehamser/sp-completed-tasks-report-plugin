@@ -1,0 +1,56 @@
+# Completed Tasks Report for Super Productivity
+
+[Русская версия](README.ru.md)
+
+Review what you completed over a week, month or custom period in [Super Productivity](https://super-productivity.com). Preview the report in the app and save it as a standalone HTML file or a PDF.
+
+[Download the latest release](https://github.com/Zombiehamser/sp-completed-tasks-report-plugin/releases/latest) · [All releases](https://github.com/Zombiehamser/sp-completed-tasks-report-plugin/releases) · [MIT license](LICENSE)
+
+## Features
+
+- Groups completed tasks and subtasks by project and completion date. Includes archived tasks.
+- Shows tags, actual completion time, planned dates and deadlines. Flags late completion separately for the plan and the deadline.
+- Shows a subtask beneath its parent, with the parent's status for context. Counts each task on its own completion date.
+- Lets you expand or collapse days within a project. HTML preserves those controls and works offline. PDF includes every day.
+- Offers English by default and Russian in the plugin settings. Date boundaries and times use Moscow time (MSK).
+
+## Screenshot
+
+The screenshot shows fictional projects, tags and tasks in an isolated Super Productivity profile.
+
+![Completed Tasks Report preview with demonstration tasks, tags, deadlines and a subtask](docs/images/completed-tasks-report.png)
+
+## Install or update
+
+1. Download the installable ZIP from the [latest release](https://github.com/Zombiehamser/sp-completed-tasks-report-plugin/releases/latest). The release also includes a SHA-256 checksum.
+2. Open **Settings → Plugins**, select the ZIP and enable **Completed Tasks Report**. Uploading a newer ZIP updates the existing plugin.
+3. Open **Completed Tasks Report** from the app menu or use the checklist icon. Choose the inclusive date range and select **Generate report**.
+4. Use **Save HTML…** or **Save PDF…**. To switch languages, open the settings gear on the plugin card.
+
+## Compatibility and saving
+
+Requires Super Productivity **19.3.1 or later**. ZIP installation, preview and both exports were tested in an isolated Chromium profile running Super Productivity 19.3.1.
+
+- **Desktop app:** The app may preselect a JSON filter in its save dialog. Select **All Files** and keep the suggested .html or .pdf extension.
+- **Web and Android:** Direct saving uses the system file picker when the browser or WebView exposes it. Chrome for Android supports it from version 132. Android file picker calls were tested with a simulated picker.
+- **iPhone and iPad:** Direct saving from the plugin requires file picker support from the host. Open an HTML or PDF export generated from a compatible client to view it on iOS.
+
+## Build from source
+
+Requires Node.js 20+ and Python 3.
+
+```sh
+npm ci --ignore-scripts
+npm test
+npm run build
+```
+
+Install the ZIP at dist/completed-task-report.zip. Release assets use the versioned filename. The ZIP bundles the PDF engine and fonts for local report generation.
+
+## Privacy and support
+
+The plugin reads tasks, archived tasks, projects and tags through the Super Productivity API. Reports are generated on the device and written when you choose to save. The plugin does not upload task data.
+
+[Report an issue](https://github.com/Zombiehamser/sp-completed-tasks-report-plugin/issues) with your Super Productivity version, platform and reproduction steps using sample tasks.
+
+The plugin code and icon use the [MIT license](LICENSE). The ZIP includes the licenses for pdfmake, its bundled dependencies and the Roboto fonts.
