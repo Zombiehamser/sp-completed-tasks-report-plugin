@@ -1,27 +1,20 @@
-const SAVE_TYPES = {
-  html: { description: 'HTML', mime: 'text/html', extension: '.html' },
-  pdf: { description: 'PDF', mime: 'application/pdf', extension: '.pdf' },
-};
+const HTML = { description: 'HTML', mime: 'text/html', extension: '.html' };
+const PDF = { description: 'PDF', mime: 'application/pdf', extension: '.pdf' };
 
-export function usesDesktopBackupDialog(window) {
+export function isNativeApp(window) {
+  return Boolean(window.SUPAndroid || window.Capacitor?.isNativePlatform?.());
+}
+
+export function usesSystemFilePicker(window) {
+  // The desktop app disallows Chromium file-system permissions.
+  return !window.ea && typeof window.showSaveFilePicker === 'function';
+}
+
+export function usesDesktopPdfDialog(window) {
   return typeof window.ea?.saveFileDialog === 'function';
 }
 
-export async function saveReportFile(window, { filename, format, getBlob }) {
-  const { description, mime, extension } = SAVE_TYPES[format];
-  const name = filename + extension;
-
-  // SP's Electron session denies Chromium file-system permissions. Its native
-  // backup dialog still works if the user chooses the existing All Files filter.
-  if (usesDesktopBackupDialog(window)) {
-    const blob = await getBlob();
-    const data = format === 'pdf' ? new Uint8Array(await blob.arrayBuffer()) : await blob.text();
-    const result = await window.ea.saveFileDialog(name, data);
-    return result?.success ? 'finished' : 'cancelled';
-  }
-
-  if (typeof window.showSaveFilePicker !== 'function') return 'unsupported';
-
+async function saveWithPicker(window, name, { description, mime, extension }, getBlob) {
   let file;
   try {
     file = await window.showSaveFilePicker({
@@ -47,4 +40,35 @@ export async function saveReportFile(window, { filename, format, getBlob }) {
     throw error;
   }
   return 'finished';
+}
+
+export async function saveHtml(window, { filename, renderHtml, downloadFile, saveFileToDevice }) {
+  const name = filename + HTML.extension;
+  const makeHtmlBlob = () => new Blob([renderHtml()], { type: HTML.mime });
+  if (isNativeApp(window) && saveFileToDevice) {
+    return saveFileToDevice(name, makeHtmlBlob());
+  }
+  if (usesSystemFilePicker(window)) {
+    return saveWithPicker(window, name, HTML, makeHtmlBlob);
+  }
+  // Older native clients may download to app storage without ever showing a dialog.
+  if (isNativeApp(window)) return 'unsupported';
+
+  await downloadFile(name, renderHtml());
+  return 'finished';
+}
+
+export async function savePdf(window, { filename, renderPdf, saveFileToDevice }) {
+  const name = filename + PDF.extension;
+  if (isNativeApp(window) && saveFileToDevice) {
+    return saveFileToDevice(name, await renderPdf());
+  }
+  if (usesSystemFilePicker(window)) {
+    return saveWithPicker(window, name, PDF, renderPdf);
+  }
+
+  if (!usesDesktopPdfDialog(window)) return 'unsupported';
+  const blob = await renderPdf();
+  const result = await window.ea.saveFileDialog(name, new Uint8Array(await blob.arrayBuffer()));
+  return result?.success ? 'finished' : 'cancelled';
 }

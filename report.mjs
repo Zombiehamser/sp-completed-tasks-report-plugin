@@ -1,22 +1,24 @@
 import { reportLanguage, stringsFor } from './strings.mjs';
 
-const TIME_ZONE = 'Europe/Moscow';
-const CALENDAR = new Intl.DateTimeFormat('sv-SE', { timeZone: TIME_ZONE });
-const CLOCK = new Intl.DateTimeFormat('ru-RU', {
-  timeZone: TIME_ZONE, hour: '2-digit', minute: '2-digit', second: '2-digit',
-});
-const LONG_DAY_OPTIONS = {
-  timeZone: 'UTC', day: '2-digit', month: 'long', year: 'numeric',
-};
+const LONG_DAY_OPTIONS = { day: '2-digit', month: 'long', year: 'numeric' };
+const CLOCK_OPTIONS = { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' };
 
 const shortDay = (day) => day.split('-').reverse().join('.');
 const isTimestamp = (value) => Number.isFinite(value) && value > 0;
-const dayOf = (value) => CALENDAR.format(value);
 const asText = (segments) => segments.map(({ text }) => text).join('\n');
 
+function dayOf(value) {
+  const local = new Date(value);
+  const year = String(local.getFullYear()).padStart(4, '0');
+  const month = String(local.getMonth() + 1).padStart(2, '0');
+  const day = String(local.getDate()).padStart(2, '0');
+  return year + '-' + month + '-' + day;
+}
+
 export function previousMonth(now = Date.now()) {
-  const [year, month] = dayOf(now).split('-').map(Number);
-  const end = new Date(Date.UTC(year, month - 1, 0)).toISOString().slice(0, 10);
+  const local = new Date(now);
+  // Determine the month locally and use calendar arithmetic for its end date.
+  const end = new Date(Date.UTC(local.getFullYear(), local.getMonth(), 0)).toISOString().slice(0, 10);
   return { start: end.slice(0, 8) + '01', end };
 }
 
@@ -26,11 +28,11 @@ function validDay(day) {
   return !Number.isNaN(+parsed) && parsed.toISOString().slice(0, 10) === day;
 }
 
-function schedule(day, time, closed, textFor) {
+function schedule(day, time, closed, textFor, clock) {
   const timed = isTimestamp(time);
   if (!timed && !validDay(day)) return [{ text: '—', tone: 'muted' }];
 
-  const text = timed ? shortDay(dayOf(time)) + ' ' + CLOCK.format(time) : shortDay(day);
+  const text = timed ? shortDay(dayOf(time)) + ' ' + clock.format(time) : shortDay(day);
   const segments = [{ text }];
   if (closed) {
     const late = timed ? closed > time : dayOf(closed) > day;
@@ -39,17 +41,17 @@ function schedule(day, time, closed, textFor) {
   return segments;
 }
 
-function completion(task, context, textFor) {
+function completion(task, context, textFor, clock) {
   if (!task) return [{ text: textFor.unknown, tone: 'neutral' }];
   if (task.wontDoOn) return [{ text: textFor.cancelled, tone: 'neutral' }];
   if (!task.isDone) return [{ text: textFor.open, tone: 'open' }];
   const time = task.doneOn;
   const text = !isTimestamp(time) ? textFor.unknownDate
-    : context ? shortDay(dayOf(time)) : CLOCK.format(time);
+    : context ? shortDay(dayOf(time)) : clock.format(time);
   return [{ text: textFor.done, tone: 'ontime' }, { text }];
 }
 
-function taskRow(task, parent, tags, textFor, context = false) {
+function taskRow(task, parent, tags, textFor, clock, context = false) {
   const child = !context && Boolean(task?.parentId);
   const relation = context ? textFor.context : child ? textFor.child
     : task?.subTaskIds?.length ? textFor.parent : '';
@@ -68,9 +70,9 @@ function taskRow(task, parent, tags, textFor, context = false) {
     cells: [
       [...(relation ? [{ text: relation, tone: 'muted' }] : []), { text: title }],
       tagLines.length ? tagLines : [{ text: '—', tone: 'muted' }],
-      completion(task, context, textFor),
-      schedule(task?.dueDay, task?.dueWithTime, closed, textFor),
-      schedule(task?.deadlineDay, task?.deadlineWithTime, closed, textFor),
+      completion(task, context, textFor, clock),
+      schedule(task?.dueDay, task?.dueWithTime, closed, textFor, clock),
+      schedule(task?.deadlineDay, task?.deadlineWithTime, closed, textFor, clock),
     ],
   };
 }
@@ -79,7 +81,9 @@ export function makeReport({ tasks, archived, projects, tags }, { start, end }, 
   const language = reportLanguage(locale);
   const textFor = stringsFor(language);
   const byName = new Intl.Collator(language);
-  const longDay = new Intl.DateTimeFormat(language === 'ru' ? 'ru-RU' : 'en-GB', LONG_DAY_OPTIONS);
+  const dateLocale = language === 'ru' ? 'ru-RU' : 'en-GB';
+  const clock = new Intl.DateTimeFormat(dateLocale, CLOCK_OPTIONS);
+  const longDay = new Intl.DateTimeFormat(dateLocale, LONG_DAY_OPTIONS);
   if (!validDay(start) || !validDay(end) || start > end) {
     throw new RangeError(textFor.invalidPeriod);
   }
@@ -124,13 +128,13 @@ export function makeReport({ tasks, archived, projects, tags }, { start, end }, 
       for (const [root, members] of families) {
         const parent = all.get(root);
         const completedRoot = members.find((task) => task.id === root);
-        rows.push(taskRow(parent, null, tagNames, textFor, !completedRoot));
+        rows.push(taskRow(parent, null, tagNames, textFor, clock, !completedRoot));
         for (const member of members) {
-          if (member.id !== root) rows.push(taskRow(member, parent, tagNames, textFor));
+          if (member.id !== root) rows.push(taskRow(member, parent, tagNames, textFor, clock));
         }
       }
 
-      const dateText = longDay.format(new Date(day)).replace(/\sг\.$/u, ' года');
+      const dateText = longDay.format(new Date(day + 'T12:00:00')).replace(/\sг\.$/u, ' года');
       return { day, count: entries.length, label: textFor.dayCount(dateText, entries.length), rows };
     });
     const name = projectNames.get(id) || (id === 'INBOX_PROJECT' ? textFor.inbox : textFor.unnamedProject);
@@ -142,7 +146,7 @@ export function makeReport({ tasks, archived, projects, tags }, { start, end }, 
     filename: 'sp-completed-' + start + '--' + end,
     metadata: [
       textFor.name, shortDay(start) + ' – ' + shortDay(end), String(total), String(subtasks),
-      shortDay(dayOf(now)) + ' ' + CLOCK.format(now), textFor.timezone,
+      shortDay(dayOf(now)) + ' ' + clock.format(now), clock.resolvedOptions().timeZone,
     ].map((value, index) => [textFor.metadata[index], value]),
   };
 }

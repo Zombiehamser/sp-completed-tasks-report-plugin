@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { htmlDocument, makeReport, pdfDocument, previousMonth } from './report.mjs';
 
+process.env.TZ = 'Europe/Moscow';
+
 const date = (value) => Date.parse(value);
 const period = { start: '2026-11-01', end: '2026-11-30' };
 const projectId = 'p';
@@ -86,4 +88,53 @@ test('оба языка используют одинаковый набор з�
   assert.match(htmlDocument(ru, ''), /aria-label="Раскрыть дни проекта".*Купить яблоки.*Просрочено/s);
   assert.match(JSON.stringify(pdfDocument(en)), /Completed Tasks Report.*Купить яблоки.*Late/s);
   assert.match(JSON.stringify(pdfDocument(ru)), /Отчёт по выполненным задачам.*Купить яблоки.*Просрочено/s);
+});
+
+test('границы месяца, архив, сроки и отображение в часовом поясе устройства', (t) => {
+  const prior = process.env.TZ;
+  t.after(() => { process.env.TZ = prior; });
+  process.env.TZ = 'America/Los_Angeles';
+
+  assert.deepEqual(previousMonth(date('2026-12-01T07:59:59Z')), {
+    start: '2026-10-01', end: '2026-10-31',
+  });
+  assert.deepEqual(previousMonth(date('2026-12-01T08:00:00Z')), period);
+
+  const snapshot = {
+    tasks: [
+      completed('outside-start', '2026-11-01T06:59:59Z'),
+      completed('first-day', '2026-11-01T07:00:00Z', { dueDay: '2026-11-01' }),
+      completed('outside-end', '2026-12-01T08:00:00Z'),
+    ],
+    archived: [completed('last-day', '2026-12-01T07:59:59Z', {
+      dueDay: '2026-11-30', deadlineWithTime: date('2026-12-01T07:59:58Z'),
+    })],
+    projects: [],
+    tags: [],
+  };
+  const report = makeReport(snapshot, period, date('2026-12-01T08:01:05Z'));
+  assert.equal(report.metadata[2][1], '2');
+  assert.equal(report.metadata[4][1], '01.12.2026 00:01:05');
+  assert.equal(report.metadata[5][1], 'America/Los_Angeles');
+  const [last, first] = report.groups[0].days;
+  assert.equal(last.day, '2026-11-30');
+  assert.equal(first.day, '2026-11-01');
+  assert.equal(first.rows[0].cells[2][1].text, '00:00:00');
+  const lastCells = last.rows[0].cells;
+  assert.equal(lastCells[2][1].text, '23:59:59');
+  assert.deepEqual(lastCells[3].map(({ text }) => text), ['30.11.2026', 'On time']);
+  assert.deepEqual(lastCells[4].map(({ text }) => text), ['30.11.2026 23:59:58', 'Late']);
+  const html = htmlDocument(report, '');
+  const pdf = JSON.stringify(pdfDocument(report));
+  for (const output of [html, pdf]) {
+    assert.match(output, /America\/Los_Angeles/);
+    assert.match(output, /last-day/);
+    assert.doesNotMatch(output, /outside-start|outside-end|MSK/);
+  }
+  process.env.TZ = 'Asia/Tokyo';
+  assert.deepEqual(previousMonth(date('2026-11-30T15:00:00Z')), period);
+  const tokyo = makeReport(snapshot, period, date('2026-12-01T08:01:05Z'));
+  assert.equal(tokyo.metadata[5][1], 'Asia/Tokyo');
+  assert.equal(tokyo.metadata[4][1], '01.12.2026 17:01:05');
+  assert.deepEqual(tokyo.groups[0].days[0].rows.map(({ id }) => id), ['outside-start', 'first-day']);
 });

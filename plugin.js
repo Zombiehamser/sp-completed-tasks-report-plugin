@@ -19,6 +19,12 @@ async function showReport() {
 
 function installDialog(language) {
   const ui = stringsFor(language);
+  const nativeApp = isNativeApp(window);
+  const saveFileToDevice = nativeApp && 'saveFileToDevice' in PluginAPI
+    ? (name, file) => PluginAPI.saveFileToDevice(name, file) : undefined;
+  const systemPicker = usesSystemFilePicker(window);
+  let mobileSaveUnavailable = nativeApp && !saveFileToDevice && !systemPicker;
+  const htmlButton = nativeApp || systemPicker ? ui.html : ui.downloadHtml;
   host = document.createElement('div');
   host.id = 'sp-completed-task-report';
   const shadow = host.attachShadow({ mode: 'open' });
@@ -29,8 +35,10 @@ function installDialog(language) {
     + '<form><fieldset><label>' + ui.start + ' <input type="date" name="start" required></label>'
     + '<label>' + ui.end + ' <input type="date" name="end" required></label>'
     + '<button type="submit">' + ui.generate + '</button></fieldset></form>'
-    + '<p class="status" role="status"></p><div class="report-actions" hidden>'
-    + '<button type="button" data-export="html">' + ui.html + '</button>'
+    + '<p class="status" role="status"></p>'
+    + '<p class="mobile-save-note muted" hidden>' + ui.noNativePicker + '</p>'
+    + '<div class="report-actions" hidden>'
+    + '<button type="button" data-export="html">' + htmlButton + '</button>'
     + '<button type="button" data-export="pdf">' + ui.pdf + '</button></div>'
     + '<p class="desktop-save-note muted" hidden>' + ui.desktopSaveNote + '</p>'
     + '<div class="preview"></div></dialog>';
@@ -47,6 +55,8 @@ function installDialog(language) {
   const preview = shadow.querySelector('.preview');
   const status = shadow.querySelector('.status');
   const actions = shadow.querySelector('.report-actions');
+  const mobileSaveNote = shadow.querySelector('.mobile-save-note');
+  mobileSaveNote.hidden = !mobileSaveUnavailable;
   const desktopSaveNote = shadow.querySelector('.desktop-save-note');
   const exportButtons = [...actions.querySelectorAll('button')];
   let report;
@@ -86,8 +96,8 @@ function installDialog(language) {
       report = makeReport({ tasks, archived, projects, tags }, period, Date.now(), language);
       preview.innerHTML = reportMarkup(report);
       setDayControls(preview);
-      actions.hidden = false;
-      desktopSaveNote.hidden = !usesDesktopBackupDialog(window);
+      actions.hidden = mobileSaveUnavailable;
+      desktopSaveNote.hidden = !usesDesktopPdfDialog(window);
       setStatus('');
     } catch {
       setStatus(ui.reportError, true);
@@ -108,18 +118,33 @@ function installDialog(language) {
       if (!report || button.disabled) return;
       const exported = report;
       const format = button.dataset.export;
-      const getBlob = async () => format === 'pdf'
-        ? getPdfMake().createPdf(pdfDocument(exported)).getBlob()
-        : new Blob([htmlDocument(exported, REPORT_CSS)], { type: 'text/html' });
 
       for (const control of exportButtons) control.disabled = true;
       fieldset.disabled = true;
       setStatus(ui.saving);
       try {
-        const result = await saveReportFile(window, {
-          filename: exported.filename, format, getBlob,
-        });
-        setStatus(result === 'unsupported' ? ui.noPicker : '', result === 'unsupported');
+        const result = format === 'html'
+          ? await saveHtml(window, {
+            filename: exported.filename, saveFileToDevice,
+            renderHtml: () => htmlDocument(exported, REPORT_CSS),
+            downloadFile: (name, data) => PluginAPI.downloadFile(name, data),
+          })
+          : await savePdf(window, {
+            filename: exported.filename, saveFileToDevice,
+            renderPdf: () => getPdfMake().createPdf(pdfDocument(exported)).getBlob(),
+          });
+        if (result === 'unsupported') {
+          if (nativeApp) {
+            mobileSaveUnavailable = true;
+            actions.hidden = true;
+            mobileSaveNote.hidden = false;
+            setStatus('');
+          } else {
+            setStatus(ui.noPicker, true);
+          }
+        } else {
+          setStatus(result === 'saved' ? ui.saved : result === 'cancelled' ? ui.saveCancelled : '');
+        }
       } catch {
         setStatus(ui.saveError, true);
       } finally {

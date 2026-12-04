@@ -1,6 +1,6 @@
 {
   "name": "sp-completed-task-report",
-  "version": "1.2.0",
+  "version": "1.2.3",
   "private": true,
   "scripts": {
     "build": "python3 build.py",

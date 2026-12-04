@@ -12,7 +12,7 @@ Review what you completed over a week, month or custom period in [Super Producti
 - Shows tags, actual completion time, planned dates and deadlines. Flags late completion separately for the plan and the deadline.
 - Shows a subtask beneath its parent, with the parent's status for context. Counts each task on its own completion date.
 - Lets you expand or collapse days within a project. HTML preserves those controls and works offline. PDF includes every day.
-- Offers English by default and Russian in the plugin settings. Date boundaries and times use Moscow time (MSK).
+- Offers English by default and Russian in the plugin settings. Dates and times follow the device time zone. The report displays the zone used.
 
 ## Screenshot
 
@@ -25,15 +25,15 @@ The screenshot shows fictional projects, tags and tasks in an isolated Super Pro
 1. Download the installable ZIP from the [latest release](https://github.com/Zombiehamser/sp-completed-tasks-report-plugin/releases/latest). The release also includes a SHA-256 checksum.
 2. Open **Settings → Plugins**, select the ZIP and enable **Completed Tasks Report**. Uploading a newer ZIP updates the existing plugin.
 3. Open **Completed Tasks Report** from the app menu or use the checklist icon. Choose the inclusive date range and select **Generate report**.
-4. Use **Save HTML…** or **Save PDF…**. To switch languages, open the settings gear on the plugin card.
+4. Use **Save HTML…**, **Download HTML** or **Save PDF…**, depending on the client. To switch languages, open the settings gear on the plugin card.
 
 ## Compatibility and saving
 
 Requires Super Productivity **19.3.1 or later**. ZIP installation, preview and both exports were tested in an isolated Chromium profile running Super Productivity 19.3.1.
 
-- **Desktop app:** The app may preselect a JSON filter in its save dialog. Select **All Files** and keep the suggested .html or .pdf extension.
-- **Web and Android:** Direct saving uses the system file picker when the browser or WebView exposes it. Chrome for Android supports it from version 132. Android file picker calls were tested with a simulated picker.
-- **iPhone and iPad:** Direct saving from the plugin requires file picker support from the host. Open an HTML or PDF export generated from a compatible client to view it on iOS.
+- **HTML on the web:** Uses the system picker when available, or downloads through the public Super Productivity API. The client controls the download destination.
+- **PDF:** Writes a binary PDF through the system picker or the desktop app’s native save dialog. If that dialog offers a JSON filter, select **All Files** and keep the .pdf extension.
+- **Android and iOS apps:** Saving both formats requires a Super Productivity build that exposes `PluginAPI.saveFileToDevice`. Older mobile versions show a preview with a notice about file export.
 
 ## Build from source
 

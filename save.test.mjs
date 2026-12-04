@@ -1,22 +1,20 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { saveReportFile, usesDesktopBackupDialog } from './save.mjs';
+import { saveHtml, savePdf } from './save.mjs';
 
 const filename = 'report';
+const russianHtml = '<p>Привет</p>';
 const bytes = new Uint8Array([37, 80, 68, 70, 0, 0x80, 0xff]);
 const pdf = () => Promise.resolve(new Blob([bytes], { type: 'application/pdf' }));
-const options = { filename, format: 'pdf', getBlob: pdf };
+const options = { filename, renderPdf: pdf };
 const html = {
-  filename, format: 'html', getBlob: async () => new Blob(['<p>Привет</p>'], { type: 'text/html' }),
+  filename, renderHtml: () => russianHtml, downloadFile: () => assert.fail('В этом сценарии доступен диалог'),
 };
 
 test('пикер Android открывается до генерации файла и получает точные MIME и байты', async () => {
   const events = [];
   const window = {
-    Capacitor: {
-      isNativePlatform: () => true,
-      Plugins: { Share: { share: () => assert.fail('Нужен диалог, меню отправки запрещено') } },
-    },
+    Capacitor: { isNativePlatform: () => true },
     showSaveFilePicker: async (settings) => {
       events.push(settings);
       return { createWritable: async () => ({
@@ -25,8 +23,8 @@ test('пикер Android открывается до генерации файл
       }) };
     },
   };
-  const result = await saveReportFile(window, {
-    ...options, getBlob: () => { events.push('generate'); return pdf(); },
+  const result = await savePdf(window, {
+    ...options, renderPdf: () => { events.push('generate'); return pdf(); },
   });
   assert.equal(result, 'finished');
   assert.deepEqual(events, [{
@@ -35,30 +33,70 @@ test('пикер Android открывается до генерации файл
   }, 'generate', bytes, 'close']);
 
   events.length = 0;
-  assert.equal(await saveReportFile(window, html), 'finished');
+  assert.equal(await saveHtml(window, html), 'finished');
   assert.deepEqual(events[0].types, [{ description: 'HTML', accept: { 'text/html': ['.html'] } }]);
-  assert.equal(new TextDecoder().decode(events[1]), '<p>Привет</p>');
+  assert.equal(new TextDecoder().decode(events[1]), russianHtml);
 });
 
-test('отмена, запрет или отсутствие диалога не создают файл и не запускают отправку', async () => {
-  const withoutGeneration = { ...options, getBlob: () => assert.fail('Файл начинает формироваться после выбора места') };
-  const share = () => assert.fail('Нужен именно диалог');
-  const window = { Capacitor: { Plugins: { Share: { share } } }, navigator: { share } };
-  assert.equal(await saveReportFile(window, withoutGeneration), 'unsupported');
-  window.showSaveFilePicker = async () => { throw new DOMException('Cancel', 'AbortError'); };
-  assert.equal(await saveReportFile(window, withoutGeneration), 'cancelled');
+test('отмена или запрет выбора не запускают генерацию или загрузку файла', async () => {
+  const withoutGeneration = { ...options, renderPdf: () => assert.fail('PDF создаётся после выбора места') };
+  assert.equal(await savePdf({}, withoutGeneration), 'unsupported');
+  const window = { showSaveFilePicker: async () => { throw new DOMException('Cancel', 'AbortError'); } };
+  assert.equal(await savePdf(window, withoutGeneration), 'cancelled');
+  assert.equal(await saveHtml(window, { ...html, renderHtml: () => assert.fail('Пользователь отменил выбор') }), 'cancelled');
   window.showSaveFilePicker = async () => { throw new DOMException('Denied', 'NotAllowedError'); };
-  assert.equal(await saveReportFile(window, withoutGeneration), 'unsupported');
+  assert.equal(await savePdf(window, withoutGeneration), 'unsupported');
 });
 
-test('штатный настольный диалог получает HTML как UTF-8 и PDF как байты', async () => {
+test('HTML скачивается через публичный текстовый API, даже если доступен настольный мост', async () => {
+  const saved = [];
+  for (const window of [{}, {
+    ea: { saveFileDialog: () => assert.fail('HTML использует публичный метод') },
+    showSaveFilePicker: () => assert.fail('Electron SP блокирует этот диалог'),
+  }]) {
+    assert.equal(await saveHtml(window, {
+      ...html, downloadFile: async (...args) => saved.push(args),
+    }), 'finished');
+  }
+  assert.deepEqual(saved, [['report.html', russianHtml], ['report.html', russianHtml]]);
+});
+
+test('настольный диалог сохраняет именно двоичный PDF', async () => {
   const saved = [];
   const window = {
-    showSaveFilePicker: () => assert.fail('Electron SP сам блокирует File System Access'),
     ea: { saveFileDialog: async (...args) => { saved.push(args); return { success: true }; } },
   };
-  assert.equal(usesDesktopBackupDialog(window), true);
-  await saveReportFile(window, options);
-  await saveReportFile(window, html);
-  assert.deepEqual(saved, [['report.pdf', bytes], ['report.html', '<p>Привет</p>']]);
+  assert.equal(await savePdf(window, options), 'finished');
+  assert.deepEqual(saved, [['report.pdf', bytes]]);
+});
+
+test('мобильное приложение передаёт форматы системному диалогу, сохраняя исходные байты', async () => {
+  const saved = [];
+  const window = {
+    Capacitor: { isNativePlatform: () => true },
+    showSaveFilePicker: () => assert.fail('В приложении диалог открывает Super Productivity'),
+  };
+  const saveFileToDevice = async (name, blob) => {
+    saved.push([name, blob.type, new Uint8Array(await blob.arrayBuffer())]);
+    return 'saved';
+  };
+
+  assert.equal(await saveHtml(window, { ...html, saveFileToDevice }), 'saved');
+  assert.equal(await savePdf(window, { ...options, saveFileToDevice }), 'saved');
+  assert.deepEqual(saved, [
+    ['report.html', 'text/html', new TextEncoder().encode(russianHtml)],
+    ['report.pdf', 'application/pdf', bytes],
+  ]);
+  assert.equal(await savePdf(window, { ...options, saveFileToDevice: () => 'cancelled' }), 'cancelled');
+});
+
+test('старые iOS и Android не скачивают HTML в скрытую папку приложения', async () => {
+  for (const window of [{ Capacitor: { isNativePlatform: () => true } }, { SUPAndroid: {} }]) {
+    assert.equal(await saveHtml(window, {
+      ...html, renderHtml: () => assert.fail('Диалог недоступен'),
+    }), 'unsupported');
+    assert.equal(await savePdf(window, {
+      ...options, renderPdf: () => assert.fail('Диалог недоступен'),
+    }), 'unsupported');
+  }
 });

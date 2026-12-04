@@ -1,7 +1,7 @@
 {
   "id": "completed-task-report",
   "name": "Completed Tasks Report",
-  "version": "1.2.0",
+  "version": "1.2.3",
   "manifestVersion": 1,
   "minSupVersion": "19.3.1",
   "description": "Preview completed tasks by project and day, then save the report as HTML or PDF.",
