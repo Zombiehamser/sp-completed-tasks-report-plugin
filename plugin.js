@@ -17,6 +17,25 @@ async function showReport() {
   dialog.showModal();
 }
 
+async function openTaskProject(projectId) {
+  const route = '#/project/' + encodeURIComponent(projectId) + '/tasks';
+  if (location.hash.split('?')[0] === route) return;
+  if ('openProject' in PluginAPI) {
+    await PluginAPI.openProject(projectId);
+    return;
+  }
+
+  // Older hosts use the same hash route. Wait for the router to commit it
+  // before selecting the task, since the router clears selection on navigation.
+  location.hash = route;
+  const deadline = performance.now() + 5000;
+  while (location.hash === route && performance.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    if (location.hash === route && history.state?.navigationId) return;
+  }
+  throw new Error('Project navigation did not complete');
+}
+
 function installDialog(language) {
   const ui = stringsFor(language);
   const nativeApp = isNativeApp(window);
@@ -32,6 +51,7 @@ function installDialog(language) {
     + '<dialog lang="' + language + '" aria-labelledby="dialog-title">'
     + '<header class="dialog-heading"><h2 id="dialog-title">' + ui.name + '</h2>'
     + '<button type="button" class="dismiss">' + ui.close + '</button></header>'
+    + '<div class="dialog-scroll"><div class="report-view">'
     + '<form><fieldset><label>' + ui.start + ' <input type="date" name="start" required></label>'
     + '<label>' + ui.end + ' <input type="date" name="end" required></label>'
     + '<button type="submit">' + ui.generate + '</button></fieldset></form>'
@@ -41,10 +61,24 @@ function installDialog(language) {
     + '<button type="button" data-export="html">' + htmlButton + '</button>'
     + '<button type="button" data-export="pdf">' + ui.pdf + '</button></div>'
     + '<p class="desktop-save-note muted" hidden>' + ui.desktopSaveNote + '</p>'
-    + '<div class="preview"></div></dialog>';
+    + '<div class="preview"></div></div>'
+    + '<section class="task-details" aria-labelledby="task-details-title" hidden>'
+    + '<button type="button" class="back-to-report">' + ui.backToReport + '</button>'
+    + '<p class="task-location muted"></p><h3 id="task-details-title" tabindex="-1"></h3>'
+    + '<dl class="task-fields"></dl><section class="task-notes" hidden><h4>' + ui.taskNotes
+    + '</h4><p></p></section><section class="task-subtasks" hidden><h4>' + ui.taskSubtasks
+    + '</h4><ul></ul></section></section></div></dialog>';
   document.body.append(host);
 
   dialog = shadow.querySelector('dialog');
+  const scroll = shadow.querySelector('.dialog-scroll');
+  const reportView = shadow.querySelector('.report-view');
+  const taskDetails = shadow.querySelector('.task-details');
+  const taskTitle = shadow.querySelector('#task-details-title');
+  const taskLocation = shadow.querySelector('.task-location');
+  const taskFields = shadow.querySelector('.task-fields');
+  const taskNotes = shadow.querySelector('.task-notes');
+  const taskSubtasks = shadow.querySelector('.task-subtasks');
   const form = shadow.querySelector('form');
   const fieldset = form.querySelector('fieldset');
   const start = form.elements.namedItem('start');
@@ -60,6 +94,10 @@ function installDialog(language) {
   const desktopSaveNote = shadow.querySelector('.desktop-save-note');
   const exportButtons = [...actions.querySelectorAll('button')];
   let report;
+  let reportTasks = new Map();
+  let openedFrom;
+  let reportScrollTop = 0;
+  let openingTask = false;
 
   function setStatus(message, failed = false) {
     status.textContent = message;
@@ -68,6 +106,7 @@ function installDialog(language) {
 
   function clearReport() {
     report = null;
+    reportTasks.clear();
     preview.replaceChildren();
     actions.hidden = true;
     desktopSaveNote.hidden = true;
@@ -75,7 +114,52 @@ function installDialog(language) {
     end.setCustomValidity('');
   }
 
+  function showTaskDetails(link, { task, isArchived }) {
+    openedFrom = link;
+    reportScrollTop = scroll.scrollTop;
+    taskTitle.textContent = link.textContent;
+    taskLocation.textContent = isArchived ? ui.archivedTask : '';
+    taskLocation.hidden = !isArchived;
+    taskFields.replaceChildren();
+    for (const cell of [...link.closest('tr').cells].slice(1)) {
+      const label = document.createElement('dt');
+      label.textContent = cell.dataset.label;
+      const value = document.createElement('dd');
+      value.append(cell.firstElementChild.cloneNode(true));
+      taskFields.append(label, value);
+    }
+    taskNotes.querySelector('p').textContent = task.notes || '';
+    taskNotes.hidden = !task.notes?.trim();
+    const subtasks = (task.subTaskIds ?? []).map((id) => reportTasks.get(id)?.task).filter(Boolean);
+    taskSubtasks.querySelector('ul').replaceChildren(...subtasks.map((subtask) => {
+      const item = document.createElement('li');
+      item.textContent = subtask.title || ui.unnamed;
+      return item;
+    }));
+    taskSubtasks.hidden = !subtasks.length;
+    reportView.hidden = true;
+    taskDetails.hidden = false;
+    scroll.scrollTop = 0;
+    taskTitle.focus({ preventScroll: true });
+  }
+
+  function backToReport() {
+    if (taskDetails.hidden) return;
+    taskDetails.hidden = true;
+    reportView.hidden = false;
+    scroll.scrollTop = reportScrollTop;
+    if (dialog.open) openedFrom?.focus({ preventScroll: true });
+    openedFrom = undefined;
+  }
+
   shadow.querySelector('.dismiss').addEventListener('click', () => dialog.close());
+  shadow.querySelector('.back-to-report').addEventListener('click', backToReport);
+  dialog.addEventListener('close', backToReport);
+  dialog.addEventListener('cancel', (event) => {
+    if (taskDetails.hidden) return;
+    event.preventDefault();
+    backToReport();
+  });
   form.addEventListener('input', clearReport);
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -94,7 +178,11 @@ function installDialog(language) {
         PluginAPI.getTasks(), PluginAPI.getArchivedTasks(), PluginAPI.getAllProjects(), PluginAPI.getAllTags(),
       ]);
       report = makeReport({ tasks, archived, projects, tags }, period, Date.now(), language);
-      preview.innerHTML = reportMarkup(report);
+      reportTasks = new Map([
+        ...archived.map((task) => [task.id, { task, isArchived: true }]),
+        ...tasks.map((task) => [task.id, { task, isArchived: false }]),
+      ]);
+      preview.innerHTML = reportMarkup(report, { taskLinks: true });
       setDayControls(preview);
       actions.hidden = mobileSaveUnavailable;
       desktopSaveNote.hidden = !usesDesktopPdfDialog(window);
@@ -106,11 +194,38 @@ function installDialog(language) {
     }
   });
 
-  preview.addEventListener('click', (event) => {
-    const link = event.target.closest('nav a');
-    if (!link) return;
-    event.preventDefault();
-    shadow.getElementById(link.hash.slice(1))?.scrollIntoView({ block: 'start' });
+  preview.addEventListener('click', async (event) => {
+    const projectLink = event.target.closest('nav a');
+    if (projectLink) {
+      event.preventDefault();
+      shadow.getElementById(projectLink.hash.slice(1))?.scrollIntoView({ block: 'start' });
+      return;
+    }
+
+    const taskLink = event.target.closest('button[data-task-id]');
+    const taskId = taskLink?.dataset.taskId;
+    const record = reportTasks.get(taskId);
+    if (!record || openingTask) return;
+    const reportDialog = dialog;
+    if (record.isArchived || !('selectTask' in PluginAPI)) {
+      showTaskDetails(taskLink, record);
+      return;
+    }
+
+    openingTask = true;
+    try {
+      const { task } = record;
+      await openTaskProject(taskProjectId(task, reportTasks.get(task.parentId)?.task));
+      if (!reportDialog.open) return;
+      const selectedTask = 'getSelectedTask' in PluginAPI ? await PluginAPI.getSelectedTask() : null;
+      if (reportDialog.open && selectedTask?.id !== taskId) await PluginAPI.selectTask(taskId);
+      if (reportDialog.open) reportDialog.close();
+    } catch {
+      setStatus(ui.openTaskError, true);
+      scroll.scrollTop = 0;
+    } finally {
+      openingTask = false;
+    }
   });
 
   for (const button of exportButtons) {

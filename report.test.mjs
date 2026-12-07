@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { htmlDocument, makeReport, pdfDocument, previousMonth } from './report.mjs';
+import { htmlDocument, makeReport, pdfDocument, previousMonth, reportMarkup } from './report.mjs';
 
 process.env.TZ = 'Europe/Moscow';
 
@@ -137,4 +137,14 @@ test('границы месяца, архив, сроки и отображен�
   assert.equal(tokyo.metadata[5][1], 'Asia/Tokyo');
   assert.equal(tokyo.metadata[4][1], '01.12.2026 17:01:05');
   assert.deepEqual(tokyo.groups[0].days[0].rows.map(({ id }) => id), ['outside-start', 'first-day']);
+});
+
+
+test('предпросмотр открывает задачу по ID, а HTML и PDF остаются самостоятельными отчётами', () => {
+  const task = completed('id" & <1>', '2026-11-06T09:00:00Z', { title: 'Проверить <таблицу>' });
+  const report = makeReport({ tasks: [task], archived: [], projects: [], tags: [] }, period);
+  assert.match(reportMarkup(report, { taskLinks: true }),
+    /data-task-id="id&quot; &amp; &lt;1&gt;">Проверить &lt;таблицу&gt;<\/button>/);
+  assert.doesNotMatch(htmlDocument(report, ''), /data-task-id/);
+  assert.match(JSON.stringify(pdfDocument(report)), /Проверить <таблицу>/);
 });

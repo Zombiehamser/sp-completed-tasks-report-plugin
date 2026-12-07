@@ -2,7 +2,7 @@
 
 [Русская версия](README.ru.md)
 
-Review what you completed over a week, month or custom period in [Super Productivity](https://super-productivity.com). Preview the report in the app and save it as a standalone HTML file or a PDF.
+Review completed tasks by project and day in [Super Productivity](https://super-productivity.com). Choose a week, month or custom date range. Open a task and its project from the preview, or save the report as a standalone HTML file or PDF.
 
 [Download the latest release](https://github.com/Zombiehamser/sp-completed-tasks-report-plugin/releases/latest) · [All releases](https://github.com/Zombiehamser/sp-completed-tasks-report-plugin/releases) · [MIT license](LICENSE)
 
@@ -27,9 +27,11 @@ The screenshot shows fictional projects, tags and tasks in an isolated Super Pro
 3. Open **Completed Tasks Report** from the app menu or use the checklist icon. Choose the inclusive date range and select **Generate report**.
 4. Use **Save HTML…**, **Download HTML** or **Save PDF…**, depending on the client. To switch languages, open the settings gear on the plugin card.
 
+In the preview, click a task title to open its project and show its details. Archived tasks open in a read-only view within the report.
+
 ## Compatibility and saving
 
-Requires Super Productivity **19.3.1 or later**. ZIP installation, preview and both exports were tested in an isolated Chromium profile running Super Productivity 19.3.1.
+Requires Super Productivity **19.3.1 or later**. The report, task navigation and both exports were tested in Chromium with Super Productivity 19.3.1 and a 20.2.0 test build.
 
 - **HTML on the web:** Uses the system picker when available, or downloads through the public Super Productivity API. The client controls the download destination.
 - **PDF:** Writes a binary PDF through the system picker or the desktop app’s native save dialog. If that dialog offers a JSON filter, select **All Files** and keep the .pdf extension.

@@ -77,14 +77,31 @@ time { font-variant-numeric: tabular-nums }
 }
 [hidden] { display: none !important }
 dialog {
-  width: min(1200px, calc(100vw - 24px));
+  --report-padding: clamp(12px, 3vw, 26px);
+  --report-top: calc(12px + var(--safe-area-top, var(--safe-area-inset-top, env(safe-area-inset-top, 0px))));
+  --report-right: calc(12px + var(--safe-area-right, var(--safe-area-inset-right, env(safe-area-inset-right, 0px))));
+  --report-bottom: calc(12px + var(--safe-area-bottom, var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))));
+  --report-left: calc(12px + var(--safe-area-left, var(--safe-area-inset-left, env(safe-area-inset-left, 0px))));
+  position: fixed;
+  inset: var(--report-top) var(--report-right) var(--report-bottom) var(--report-left);
+  margin: auto;
+  width: min(1200px, calc(100vw - var(--report-right) - var(--report-left)));
   max-width: none;
-  max-height: calc(100vh - 24px);
+  max-height: calc(100vh - var(--report-top) - var(--report-bottom));
+  max-height: calc(100dvh - var(--report-top) - var(--report-bottom));
+  overflow: hidden;
   border: 1px solid #b7c7d3;
   border-radius: 12px;
-  padding: clamp(12px, 3vw, 26px);
+  padding: 0;
   background: #f3f6f8;
   color: #1b2937;
+}
+dialog[open] { display: flex; flex-direction: column }
+.dialog-scroll {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 12px var(--report-padding) var(--report-padding);
 }
 dialog::backdrop { background: #14263888 }
 .dialog-heading, .report-actions, fieldset {
@@ -93,7 +110,16 @@ dialog::backdrop { background: #14263888 }
   align-items: end;
   gap: 8px 12px;
 }
-.dialog-heading { align-items: center; justify-content: space-between }
+.dialog-heading {
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px var(--report-padding);
+  border-bottom: 1px solid #d3dce3;
+}
+.dialog-heading h2 { min-width: 0; overflow-wrap: anywhere }
+.dialog-heading .dismiss { flex: 0 0 auto; min-height: 44px }
 fieldset { margin: 14px 0 10px; padding: 0; border: 0; min-width: 0 }
 form label { display: grid; gap: 3px }
 dialog button, dialog input {
@@ -106,6 +132,26 @@ dialog button, dialog input {
 }
 dialog button { cursor: pointer }
 dialog button:disabled { opacity: .6; cursor: default }
+dialog .task-link {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: #005d88;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: .15em;
+  overflow-wrap: anywhere;
+}
+dialog .task-link:hover { color: #193f58 }
+.task-details { max-width: 76ch }
+.task-details h3 { margin: 0 0 12px; overflow-wrap: anywhere }
+.task-details h4 { margin: 12px 0 5px }
+.task-location { margin: 12px 0 4px }
+.task-fields { display: grid; grid-template-columns: minmax(0, 9.5em) minmax(0, 1fr); gap: 7px 10px; margin: 0 }
+.task-fields dt { color: #4e6275 }
+.task-fields dd { margin: 0; overflow-wrap: anywhere }
+.task-notes p { white-space: pre-wrap; overflow-wrap: anywhere }
+.task-subtasks ul { padding-inline-start: 1.3em; overflow-wrap: anywhere }
 .report-actions { margin: 0 0 14px }
 .status { min-height: 1.5em }
 .status.error { color: #8b2c20 }

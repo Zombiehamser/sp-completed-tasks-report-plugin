@@ -77,6 +77,10 @@ function taskRow(task, parent, tags, textFor, clock, context = false) {
   };
 }
 
+export function taskProjectId(task, parent) {
+  return task.projectId || parent?.projectId || 'INBOX_PROJECT';
+}
+
 export function makeReport({ tasks, archived, projects, tags }, { start, end }, now = Date.now(), locale) {
   const language = reportLanguage(locale);
   const textFor = stringsFor(language);
@@ -105,7 +109,7 @@ export function makeReport({ tasks, archived, projects, tags }, { start, end }, 
     const day = dayOf(task.doneOn);
     if (day < start || day > end) continue;
 
-    const projectId = task.projectId || all.get(task.parentId)?.projectId || 'INBOX_PROJECT';
+    const projectId = taskProjectId(task, all.get(task.parentId));
     if (!buckets.has(projectId)) buckets.set(projectId, new Map());
     const dates = buckets.get(projectId);
     if (!dates.has(day)) dates.set(day, []);
@@ -165,7 +169,7 @@ function messages(report) {
   return lines;
 }
 
-export function reportMarkup(report) {
+export function reportMarkup(report, { taskLinks = false } = {}) {
   const textFor = stringsFor(report.language);
   const metadata = report.metadata.map((row) =>
     '<tr>' + row.map((text) => '<td>' + escapeHtml(text) + '</td>').join('') + '</tr>',
@@ -177,12 +181,18 @@ export function reportMarkup(report) {
   const columns = textFor.columns.map((column) => '<th scope="col">' + column + '</th>').join('');
   const projects = report.groups.map(({ name, count, days }, index) => {
     const contents = days.map((day) => {
-      const rows = day.rows.map(({ kind, cells }) => {
+      const rows = day.rows.map(({ id, kind, cells }) => {
         const values = cells.map((segments, column) => {
-          const content = segments.map(({ text, tone }) => (
-            tone ? '<span class="' + (tone === 'muted' ? 'muted' : 'pill ' + tone) + '">' + escapeHtml(text) + '</span>'
-              : escapeHtml(text)
-          )).join('<br>');
+          const content = segments.map(({ text, tone }) => {
+            const escaped = escapeHtml(text);
+            if (tone) {
+              return '<span class="' + (tone === 'muted' ? 'muted' : 'pill ' + tone) + '">' + escaped + '</span>';
+            }
+            if (column === 0 && id && taskLinks) {
+              return '<button type="button" class="task-link" data-task-id="' + escapeHtml(id) + '">' + escaped + '</button>';
+            }
+            return escaped;
+          }).join('<br>');
           return '<td data-label="' + textFor.columns[column] + '"><div>' + content + '</div></td>';
         }).join('');
         return '<tr class="' + kind + '" data-kind="' + (kind === 'context' ? 'context' : 'completed') + '">' + values + '</tr>';
