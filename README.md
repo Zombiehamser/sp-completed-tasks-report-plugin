@@ -6,7 +6,7 @@ Review completed tasks by project and day in [Super Productivity](https://super-
 
 [Download the latest release](https://github.com/Zombiehamser/sp-completed-tasks-report-plugin/releases/latest) · [All releases](https://github.com/Zombiehamser/sp-completed-tasks-report-plugin/releases) · [MIT license](LICENSE)
 
-Version 1.2.7 reduces the JavaScript bundle to 1,047,111 bytes (about 1 MiB), below Super Productivity’s 1 MiB size-warning threshold. Offline PDF generation retains the original font character coverage.
+Version 1.2.8 declares both English and Russian in the Super Productivity plugin details. Version 1.2.7 reduces the JavaScript bundle to 1,047,111 bytes (about 1 MiB), below Super Productivity’s 1 MiB size-warning threshold. Offline PDF generation retains the original font character coverage.
 
 ## Features
 

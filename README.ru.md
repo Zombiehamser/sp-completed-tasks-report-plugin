@@ -6,7 +6,7 @@
 
 [Скачать последнюю версию](https://github.com/Zombiehamser/sp-completed-tasks-report-plugin/releases/latest) · [Все выпуски](https://github.com/Zombiehamser/sp-completed-tasks-report-plugin/releases) · [Лицензия MIT](LICENSE)
 
-В версии 1.2.7 размер JavaScript уменьшен до 1 047 111 байт. Плагин укладывается в порог предупреждения Super Productivity (1 МиБ). PDF формируется без сети, с сохранением исходного набора символов шрифтов.
+В версии 1.2.8 карточка плагина Super Productivity показывает английский и русский языки. В версии 1.2.7 размер JavaScript уменьшен до 1 047 111 байт. Плагин укладывается в порог предупреждения Super Productivity (1 МиБ). PDF формируется без сети, с сохранением исходного набора символов шрифтов.
 
 ## Возможности
 

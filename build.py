@@ -115,8 +115,14 @@ function getPdfMake() {{
 """
     source = minify(source)
     source_bytes = source.encode("utf-8")
+    manifest = json.loads((ROOT / "manifest.json").read_text(encoding="utf-8"))
+    # Report labels live in strings.mjs. SP still expects an i18n dictionary
+    # for each declared language, and counts those files in its cache size.
+    translations = [
+        f"i18n/{lang}.json" for lang in manifest.get("i18n", {}).get("languages", [])
+    ]
     cached_bytes = len(source_bytes) + sum(
-        (ROOT / name).stat().st_size for name in ("manifest.json", "icon.svg")
+        (ROOT / name).stat().st_size for name in ("manifest.json", "icon.svg", *translations)
     )
     if cached_bytes > MAX_PLUGIN_CACHE_BYTES:
         raise ValueError(
@@ -125,7 +131,7 @@ function getPdfMake() {{
 
     destination.parent.mkdir(parents=True, exist_ok=True)
     with ZipFile(destination, "w", ZIP_DEFLATED) as archive:
-        for name in ("manifest.json", "config-schema.json", "icon.svg"):
+        for name in ("manifest.json", "config-schema.json", "icon.svg", *translations):
             archive.write(ROOT / name, name)
         archive.writestr("plugin.js", source_bytes)
         if (ROOT / "LICENSE").is_file():
