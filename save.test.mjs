@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { saveHtml, savePdf } from './save.mjs';
+import { nativeFileSaver, saveHtml, savePdf } from './save.mjs';
 
 const filename = 'report';
 const russianHtml = '<p>Привет</p>';
@@ -10,6 +10,31 @@ const options = { filename, renderPdf: pdf };
 const html = {
   filename, renderHtml: () => russianHtml, downloadFile: () => assert.fail('В этом сценарии доступен диалог'),
 };
+
+test('новый мобильный клиент использует UTF-8 HTML и base64 PDF через существующий downloadFile', async () => {
+  const downloads = [];
+  const window = {
+    Capacitor: {
+      isNativePlatform: () => true,
+      isPluginAvailable: (name) => name === 'FileExport',
+    },
+    FileReader: class {
+      async readAsDataURL(file) {
+        this.result = 'data:' + file.type + ';base64,' + Buffer.from(await file.arrayBuffer()).toString('base64');
+        this.onload();
+      }
+    },
+  };
+  const api = { downloadFile: async (...args) => downloads.push(args) };
+  const saveFileToDevice = nativeFileSaver(window, api);
+  assert.equal(await saveHtml(window, { ...html, saveFileToDevice }), 'finished');
+  assert.equal(await savePdf(window, { ...options, saveFileToDevice }), 'finished');
+  assert.deepEqual(downloads, [
+    ['report.html', russianHtml],
+    ['report.pdf', 'data:application/pdf;base64,' + Buffer.from(bytes).toString('base64')],
+  ]);
+  assert.equal(nativeFileSaver({ Capacitor: { isNativePlatform: () => true } }, api), undefined);
+});
 
 test('пикер Android открывается до генерации файла и получает точные MIME и байты', async () => {
   const events = [];

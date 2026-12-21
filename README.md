@@ -6,6 +6,8 @@ Review completed tasks by project and day in [Super Productivity](https://super-
 
 [Download the latest release](https://github.com/Zombiehamser/sp-completed-tasks-report-plugin/releases/latest) · [All releases](https://github.com/Zombiehamser/sp-completed-tasks-report-plugin/releases) · [MIT license](LICENSE)
 
+Version 1.2.7 reduces the JavaScript bundle to 1,047,111 bytes (about 1 MiB), below Super Productivity’s 1 MiB size-warning threshold. Offline PDF generation retains the original font character coverage.
+
 ## Features
 
 - Groups completed tasks and subtasks by project and completion date. Includes archived tasks.
@@ -35,7 +37,7 @@ Requires Super Productivity **19.3.1 or later**. The report, task navigation and
 
 - **HTML on the web:** Uses the system picker when available, or downloads through the public Super Productivity API. The client controls the download destination.
 - **PDF:** Writes a binary PDF through the system picker or the desktop app’s native save dialog. If that dialog offers a JSON filter, select **All Files** and keep the .pdf extension.
-- **Android and iOS apps:** Saving both formats requires a Super Productivity build that exposes `PluginAPI.saveFileToDevice`. Older mobile versions show a preview with a notice about file export.
+- **Android and iOS apps:** Saving both formats requires a Super Productivity build with native `FileExport` support behind the shared `PluginAPI.downloadFile` helper ([PR #12252](https://github.com/super-productivity/super-productivity/pull/12252)). Earlier test builds with `PluginAPI.saveFileToDevice` are also supported. Older mobile versions show a preview with a notice about file export.
 
 ## Build from source
 
@@ -43,11 +45,12 @@ Requires Node.js 20+ and Python 3.
 
 ```sh
 npm ci --ignore-scripts
+python3 -m pip install -r requirements-build.txt
 npm test
 npm run build
 ```
 
-Install the ZIP at dist/completed-task-report.zip. Release assets use the versioned filename. The ZIP bundles the PDF engine and fonts for local report generation.
+Install the ZIP at dist/completed-task-report.zip. Release assets use the versioned filename. The ZIP bundles the PDF engine and optimized Roboto WOFF2 fonts (SIL Open Font License 1.1) for local report generation. The build minifies JavaScript and CSS and checks the 1 MiB limit for the cached plugin files.
 
 ## Privacy and support
 

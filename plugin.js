@@ -39,8 +39,7 @@ async function openTaskProject(projectId) {
 function installDialog(language) {
   const ui = stringsFor(language);
   const nativeApp = isNativeApp(window);
-  const saveFileToDevice = nativeApp && 'saveFileToDevice' in PluginAPI
-    ? (name, file) => PluginAPI.saveFileToDevice(name, file) : undefined;
+  const saveFileToDevice = nativeFileSaver(window, PluginAPI);
   const systemPicker = usesSystemFilePicker(window);
   let mobileSaveUnavailable = nativeApp && !saveFileToDevice && !systemPicker;
   const htmlButton = nativeApp || systemPicker ? ui.html : ui.downloadHtml;
