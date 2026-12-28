@@ -81,6 +81,15 @@ export function taskProjectId(task, parent) {
   return task.projectId || parent?.projectId || 'INBOX_PROJECT';
 }
 
+export async function loadReportData(api) {
+  const [tasks, archived, projects, tags] = await Promise.all([
+    api.getTasks(), api.getArchivedTasks(),
+    api.getAppState().then(({ projects }) => Object.values(projects)),
+    api.getAllTags(),
+  ]);
+  return { tasks, archived, projects, tags };
+}
+
 export function makeReport({ tasks, archived, projects, tags }, { start, end }, now = Date.now(), locale) {
   const language = reportLanguage(locale);
   const textFor = stringsFor(language);

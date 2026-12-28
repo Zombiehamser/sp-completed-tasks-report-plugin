@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { hasUnsupportedPdfText, htmlDocument, makeReport, pdfDocument, previousMonth, reportMarkup } from './report.mjs';
+import { hasUnsupportedPdfText, htmlDocument, loadReportData, makeReport, pdfDocument, previousMonth, reportMarkup } from './report.mjs';
 
 process.env.TZ = 'Europe/Moscow';
 
@@ -149,11 +149,16 @@ test('предпросмотр открывает задачу по ID, а HTML 
   assert.match(JSON.stringify(pdfDocument(report)), /Проверить <таблицу>/);
 });
 
-test('завершённые проекты сохраняют отдельные названия в предпросмотре, HTML и PDF', () => {
+test('завершённые проекты сохраняют отдельные названия в предпросмотре, HTML и PDF', async () => {
   const projects = ['Сад', 'Кухня'].map((title, id) => ({ id: String(id), title, isArchived: true }));
   const archived = projects.map(({ id }) =>
     completed('task-' + id, '2026-11-06T09:00:00Z', { projectId: id }));
-  const report = makeReport({ tasks: [], archived, projects, tags: [] }, period, Date.now(), 'ru');
+  const data = await loadReportData({
+    getTasks: async () => [], getArchivedTasks: async () => archived, getAllTags: async () => [],
+    getAppState: async () => ({ projects: Object.fromEntries(projects.map((p) => [p.id, p])) }),
+    getAllProjects: async () => [],
+  });
+  const report = makeReport(data, period, Date.now(), 'ru');
   assert.equal(report.groups.length, 2);
   for (const output of [reportMarkup(report), htmlDocument(report, ''), JSON.stringify(pdfDocument(report))]) {
     assert.match(output, /Сад/);

@@ -55,7 +55,7 @@ Install the ZIP at dist/completed-task-report.zip. Release assets use the versio
 
 ## Privacy and support
 
-The plugin reads tasks, archived tasks, projects and tags through the Super Productivity API. Reports are generated on the device and written when you choose to save. The plugin does not upload task data.
+The plugin reads tasks, archived tasks and tags through the Super Productivity API. To include archived project names it calls `getAppState()`, which returns a broader snapshot of the app. The report uses only the project IDs and titles from that snapshot. Reports are generated on the device and written when you choose to save. The plugin does not upload task data.
 
 [Report an issue](https://github.com/Zombiehamser/sp-completed-tasks-report-plugin/issues) with your Super Productivity version, platform and reproduction steps using sample tasks.
 

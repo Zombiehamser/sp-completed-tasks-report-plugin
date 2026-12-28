@@ -173,12 +173,9 @@ function installDialog(language) {
     fieldset.disabled = true;
     setStatus(ui.loading);
     try {
-      const [tasks, archived, projects, tags] = await Promise.all([
-        PluginAPI.getTasks(), PluginAPI.getArchivedTasks(),
-        PluginAPI.getAppState().then(({ projects }) => Object.values(projects)),
-        PluginAPI.getAllTags(),
-      ]);
-      report = makeReport({ tasks, archived, projects, tags }, period, Date.now(), language);
+      const data = await loadReportData(PluginAPI);
+      const { tasks, archived } = data;
+      report = makeReport(data, period, Date.now(), language);
       reportTasks = new Map([
         ...archived.map((task) => [task.id, { task, isArchived: true }]),
         ...tasks.map((task) => [task.id, { task, isArchived: false }]),
