@@ -174,7 +174,9 @@ function installDialog(language) {
     setStatus(ui.loading);
     try {
       const [tasks, archived, projects, tags] = await Promise.all([
-        PluginAPI.getTasks(), PluginAPI.getArchivedTasks(), PluginAPI.getAllProjects(), PluginAPI.getAllTags(),
+        PluginAPI.getTasks(), PluginAPI.getArchivedTasks(),
+        PluginAPI.getAppState().then(({ projects }) => Object.values(projects)),
+        PluginAPI.getAllTags(),
       ]);
       report = makeReport({ tasks, archived, projects, tags }, period, Date.now(), language);
       reportTasks = new Map([
@@ -237,6 +239,11 @@ function installDialog(language) {
       fieldset.disabled = true;
       setStatus(ui.saving);
       try {
+        const pdf = format === 'pdf' ? pdfDocument(exported) : null;
+        if (pdf && hasUnsupportedPdfText(pdf, unsupportedPdfCharacter)) {
+          setStatus(ui.unsupportedPdfText, true);
+          return;
+        }
         const result = format === 'html'
           ? await saveHtml(window, {
             filename: exported.filename, saveFileToDevice,
@@ -245,7 +252,7 @@ function installDialog(language) {
           })
           : await savePdf(window, {
             filename: exported.filename, saveFileToDevice,
-            renderPdf: () => getPdfMake().createPdf(pdfDocument(exported)).getBlob(),
+            renderPdf: () => getPdfMake().createPdf(pdf).getBlob(),
           });
         if (result === 'unsupported') {
           if (nativeApp) {

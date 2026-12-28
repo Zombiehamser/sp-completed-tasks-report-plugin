@@ -6,11 +6,11 @@ Review completed tasks by project and day in [Super Productivity](https://super-
 
 [Download the latest release](https://github.com/Zombiehamser/sp-completed-tasks-report-plugin/releases/latest) · [All releases](https://github.com/Zombiehamser/sp-completed-tasks-report-plugin/releases) · [MIT license](LICENSE)
 
-Version 1.2.8 declares both English and Russian in the Super Productivity plugin details. Version 1.2.7 reduces the JavaScript bundle to 1,047,111 bytes (about 1 MiB), below Super Productivity’s 1 MiB size-warning threshold. Offline PDF generation retains the original font character coverage.
+Version 1.2.9 preserves archived project names and checks font coverage before exporting PDF.
 
 ## Features
 
-- Groups completed tasks and subtasks by project and completion date. Includes archived tasks.
+- Groups completed tasks and subtasks by project and completion date. Includes archived tasks and keeps the names of archived projects in the preview, HTML and PDF.
 - Shows tags, actual completion time, planned dates and deadlines. Flags late completion separately for the plan and the deadline.
 - Shows a subtask beneath its parent, with the parent's status for context. Counts each task on its own completion date.
 - Lets you expand or collapse days within a project. HTML preserves those controls and works offline. PDF includes every day.
@@ -37,6 +37,7 @@ Requires Super Productivity **19.3.1 or later**. The report, task navigation and
 
 - **HTML on the web:** Uses the system picker when available, or downloads through the public Super Productivity API. The client controls the download destination.
 - **PDF:** Writes a binary PDF through the system picker or the desktop app’s native save dialog. If that dialog offers a JSON filter, select **All Files** and keep the .pdf extension.
+- **PDF font coverage:** The embedded Roboto fonts support Latin, Cyrillic and Greek text, but lack many other characters, including emoji and Chinese, Japanese, Korean, Hebrew and Arabic text. If any report text uses an unsupported character, the plugin warns you before opening the save dialog and offers HTML. HTML preserves the text and uses the browser’s available fonts.
 - **Android and iOS apps:** Saving both formats requires a Super Productivity build with native `FileExport` support behind the shared `PluginAPI.downloadFile` helper ([PR #12252](https://github.com/super-productivity/super-productivity/pull/12252)). Earlier test builds with `PluginAPI.saveFileToDevice` are also supported. Older mobile versions show a preview with a notice about file export.
 
 ## Build from source

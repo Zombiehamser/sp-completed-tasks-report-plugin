@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { htmlDocument, makeReport, pdfDocument, previousMonth, reportMarkup } from './report.mjs';
+import { hasUnsupportedPdfText, htmlDocument, makeReport, pdfDocument, previousMonth, reportMarkup } from './report.mjs';
 
 process.env.TZ = 'Europe/Moscow';
 
@@ -147,4 +147,36 @@ test('предпросмотр открывает задачу по ID, а HTML 
     /data-task-id="id&quot; &amp; &lt;1&gt;">Проверить &lt;таблицу&gt;<\/button>/);
   assert.doesNotMatch(htmlDocument(report, ''), /data-task-id/);
   assert.match(JSON.stringify(pdfDocument(report)), /Проверить <таблицу>/);
+});
+
+test('завершённые проекты сохраняют отдельные названия в предпросмотре, HTML и PDF', () => {
+  const projects = ['Сад', 'Кухня'].map((title, id) => ({ id: String(id), title, isArchived: true }));
+  const archived = projects.map(({ id }) =>
+    completed('task-' + id, '2026-11-06T09:00:00Z', { projectId: id }));
+  const report = makeReport({ tasks: [], archived, projects, tags: [] }, period, Date.now(), 'ru');
+  assert.equal(report.groups.length, 2);
+  for (const output of [reportMarkup(report), htmlDocument(report, ''), JSON.stringify(pdfDocument(report))]) {
+    assert.match(output, /Сад/);
+    assert.match(output, /Кухня/);
+    assert.doesNotMatch(output, /Проект без названия/);
+  }
+});
+
+test('проверка PDF охватывает заголовки проектов, задачи, теги и родителей только за выбранный период', () => {
+  const unsupported = /[😀漢]/u;
+  const task = completed('task', '2026-11-06T09:00:00Z', { tagIds: ['tag'], parentId: 'parent' });
+  const parent = { id: 'parent', title: 'Родитель', projectId };
+  const projects = [{ id: projectId, title: 'Проект' }];
+  const tags = [{ id: 'tag', title: 'Тег' }];
+  const check = () => hasUnsupportedPdfText(pdfDocument(makeReport({
+    tasks: [task, parent, completed('outside', '2026-12-10T09:00:00Z', { title: '😀' })],
+    archived: [], projects, tags,
+  }, period, Date.now(), 'ru')), unsupported);
+  assert.equal(check(), false);
+  for (const item of [projects[0], task, tags[0], parent]) {
+    const original = item.title;
+    item.title = original + '漢😀';
+    assert.equal(check(), true);
+    item.title = original;
+  }
 });

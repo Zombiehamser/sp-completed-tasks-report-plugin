@@ -5,6 +5,7 @@ import io
 import json
 import re
 import subprocess
+from itertools import groupby
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
@@ -24,7 +25,7 @@ def compact_font(source: Path) -> str:
     options = subset.Options()
     options.hinting = False
     options.glyph_names = True
-    options.layout_features = ["*"]
+    # Keep the default shaping features. The report uses no discretionary alternates.
     options.name_IDs = ["*"]
     options.name_languages = ["*"]
     options.name_legacy = True
@@ -41,6 +42,23 @@ def compact_font(source: Path) -> str:
     output = io.BytesIO()
     font.save(output)
     return base64.b64encode(output.getvalue()).decode("ascii")
+
+
+def unsupported_pdf_pattern(fonts: dict[str, str]) -> str:
+    """Build a compact negated character class from both embedded fonts."""
+    coverage = []
+    for data in fonts.values():
+        font = TTFont(io.BytesIO(base64.b64decode(data)))
+        coverage.append({cp for cp, glyph in font.getBestCmap().items()
+                         if font.getGlyphID(glyph) != 0 and cp >= 32})
+    # PDF layout handles tabs and line breaks separately from visible glyphs.
+    allowed = set.intersection(*coverage) | {9, 10, 13}
+    ranges = []
+    for _, run in groupby(enumerate(sorted(allowed)), lambda pair: pair[1] - pair[0]):
+        codes = [cp for _, cp in run]
+        first, last = chr(codes[0]), chr(codes[-1])
+        ranges.append(first if len(codes) == 1 else first + "-" + last)
+    return "[^" + "".join(ranges) + "]"
 
 
 def minify(source: str, loader: str = "js") -> str:
@@ -92,6 +110,7 @@ def build(destination: Path) -> None:
 (() => {{
 'use strict';
 const REPORT_CSS = {css};
+const unsupportedPdfCharacter = new RegExp({json.dumps(unsupported_pdf_pattern(fonts), ensure_ascii=False)}, "u");
 let pdfMake;
 function getPdfMake() {{
   if (pdfMake) return pdfMake;

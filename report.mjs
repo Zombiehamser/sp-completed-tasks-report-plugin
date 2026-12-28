@@ -248,6 +248,13 @@ export function htmlDocument(report, css) {
     + '</main><script>(' + setDayControls.toString() + ')(document)</script></body></html>';
 }
 
+// Check the actual PDF definition, including table cells, headings and context rows.
+export function hasUnsupportedPdfText(value, unsupported) {
+  if (typeof value === 'string') return unsupported.test(value);
+  return value !== null && typeof value === 'object'
+    && Object.values(value).some((item) => hasUnsupportedPdfText(item, unsupported));
+}
+
 export function pdfDocument(report) {
   const textFor = stringsFor(report.language);
   const content = [
